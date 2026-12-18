@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cast Production Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+
+    <header>
+      <div class="logo-sticker">
+        <img src="logo.png" alt="Castomize Technologies">
+      </div>
+      <h1>🏭 Cast Production Simulator</h1>
+      <p class="subtitle">Change any option on the left: the results update straight away.</p>
+    </header>
+
+    <!-- ===== Key results ===== -->
+    <div class="stats">
+      <div class="card stat yellow">
+        <span class="number" id="outDay"></span>
+        <span class="label">Casts finished per day</span>
+      </div>
+      <div class="card stat orange">
+        <span class="number" id="outMonth"></span>
+        <span class="label">Casts per month</span>
+      </div>
+      <div class="card stat blue">
+        <span class="number" id="outStaff"></span>
+        <span class="label" id="outStaffLabel">People</span>
+      </div>
+      <div class="card stat green">
+        <span class="number" id="outCost"></span>
+        <span class="label">Labour cost per cast</span>
+      </div>
+      <div class="card stat pink">
+        <span class="number" id="outBottleneck"></span>
+        <span class="label">What limits you (bottleneck)</span>
+      </div>
+    </div>
+
+    <div id="warnings"></div>
+
+    <div class="layout">
+
+      <!-- ===== Options (left) ===== -->
+      <aside class="options">
+
+        <div class="card">
+          <h2>🖨️ Printers & staff</h2>
+          <label class="field">Printers
+            <input type="number" min="0" data-key="printers">
+          </label>
+          <label class="field">Printers per cast
+            <input type="number" min="1" step="0.5" data-key="printersPerCast">
+          </label>
+          <label class="field">People working at the same time
+            <input type="number" min="0" data-key="staffPerShift">
+          </label>
+          <label class="field">Monthly cost per person (SGD)
+            <input type="number" min="0" step="100" data-key="costPerStaff">
+          </label>
+          <label class="field">Max printers per person
+            <input type="number" min="1" data-key="maxPrintersPerPerson">
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>🕘 Shifts & hours</h2>
+          <div class="two">
+            <label class="field">Shift start
+              <input type="time" data-key="shiftStart">
+            </label>
+            <label class="field">Shift end
+              <input type="time" data-key="shiftEnd">
+            </label>
+          </div>
+          <label class="field">Break per person (min)
+            <input type="number" min="0" step="5" data-key="breakMinutes">
+          </label>
+          <label class="field">Shifts per day
+            <select data-key="shiftsPerDay">
+              <option value="1">1 shift</option>
+              <option value="2">2 shifts (a second team takes over)</option>
+              <option value="3">3 shifts (24h)</option>
+            </select>
+          </label>
+          <div class="two">
+            <label class="field">Days per week
+              <input type="number" min="1" max="7" data-key="daysPerWeek">
+            </label>
+            <label class="field">Weeks per month
+              <input type="number" min="1" step="0.1" data-key="weeksPerMonth">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>🔁 Production pattern</h2>
+          <div class="toggle">
+            <button data-pattern="batch">📦 Batch</button>
+            <button data-pattern="staggered">➰ Staggered</button>
+          </div>
+          <p class="hint" id="patternHint"></p>
+          <label class="field">Print cycles per printer per day
+            <input type="number" min="1" max="10" data-key="cyclesPerDay">
+          </label>
+          <p class="hint" id="fitHint"></p>
+        </div>
+
+        <button id="resetButton" class="wide">↺ Back to the starting values</button>
+        <p class="hint">Your changes are saved in this browser. The starting values come from the file <code>settings.js</code>.</p>
+      </aside>
+
+      <!-- ===== Results (right) ===== -->
+      <main class="results">
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📅 A day at the printers</h2>
+            <span class="legend">
+              <span><i class="swatch person"></i> person working</span>
+              <span><i class="swatch machine"></i> printer running alone</span>
+            </span>
+          </div>
+          <p class="hint" id="timelineHint"></p>
+          <div id="timeline" class="gantt"></div>
+        </div>
+
+        <div class="card">
+          <h2>⏱️ Where the staff time goes</h2>
+          <div id="timeBar" class="time-bar"></div>
+          <div id="timeLegend" class="legend"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🧩 Process steps</h2>
+            <button id="addStep" class="small">＋ Add a step</button>
+          </div>
+          <p class="hint">Click any number or name to change it. "At the printer" steps are repeated for every printer. "Side tasks" are done per cast, while the printers run.</p>
+          <div class="table-box">
+            <table class="steps">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Step</th>
+                  <th>Where</th>
+                  <th>Person (min)</th>
+                  <th>Printer alone (min)</th>
+                  <th>Casts at once</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="stepsBody"></tbody>
+              <tfoot id="stepsFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📈 How many printers & people for a target?</h2>
+            <button id="addTarget" class="small">＋ Add a target</button>
+          </div>
+          <p class="hint">Uses all your options above. Click a target to change it.</p>
+          <div class="table-box">
+            <table class="sizing">
+              <thead id="sizingHead"></thead>
+              <tbody id="sizingBody"></tbody>
+            </table>
+          </div>
+          <p class="hint">People needed = the highest of three checks: enough time for all the work, the printing fits in the shift, and no more than the max printers per person.</p>
+        </div>
+
+      </main>
+    </div>
+
+    <script src="settings.js"></script>
+    <script src="model.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
